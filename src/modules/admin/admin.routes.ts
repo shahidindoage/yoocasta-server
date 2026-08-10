@@ -26,6 +26,8 @@ router.get('/jobs/:id', authenticate, authorize('ADMIN'), authorizeAdminTab('job
 router.put('/jobs/:id', authenticate, authorize('ADMIN'), authorizeAdminTab('jobs'), adminController.adminUpdateJob);
 router.put('/jobs/:jobId/roles/:roleId', authenticate, authorize('ADMIN'), authorizeAdminTab('jobs'), adminController.adminUpdateRole);
 router.patch('/jobs/:id/status', authenticate, authorize('ADMIN'), authorizeAdminTab('jobs'), adminController.updateJobStatus);
+router.get('/jobs/:id/applications', authenticate, authorize('ADMIN'), authorizeAdminTab('jobs'), adminController.getJobApplications);
+router.patch('/applications/:id/status', authenticate, authorize('ADMIN'), authorizeAdminTab('jobs'), adminController.updateApplicationStatus);
 router.patch('/talents/:id/status', authenticate, authorize('ADMIN'), authorizeAdminTab('talents'), adminController.updateTalentStatus);
 router.post('/companies/:id/toggle-internal', authenticate, authorize('ADMIN'), authorizeAdminTab('companies'), adminController.toggleInternalCompany);
 router.get('/talents/:id/subscription', authenticate, authorize('ADMIN'), authorizeAdminTab('talents'), adminController.getTalentSubscriptionDetails);

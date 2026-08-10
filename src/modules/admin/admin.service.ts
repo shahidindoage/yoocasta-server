@@ -5,7 +5,7 @@ import prisma from '../../config/db';
 import { comparePassword, hashPassword } from '../../utils/hash';
 import { generateAccessToken, generateRefreshToken } from '../../utils/jwt';
 import { JwtPayload } from '../../utils/jwt';
-import { sendEmail, recruiterVerifiedEmailTemplate, jobApprovedTemplate, jobRejectedTemplate } from '../../config/email';
+import { sendEmail, recruiterVerifiedEmailTemplate, jobApprovedTemplate, jobRejectedTemplate, applicationStatusUpdateTemplate } from '../../config/email';
 import { CATEGORY_MAP } from '../blogs/blog.service';
 import { uploadToR2, r2Client } from '../../config/r2';
 
@@ -1854,4 +1854,77 @@ export const deleteCmsPage = async (key: string) => {
   if (!existing) throw { statusCode: 404, message: 'Page not found' };
   await prisma.cmsPage.delete({ where: { pageKey: key } });
   return { pageKey: key };
+};
+
+const R2_BASE = process.env.R2_PUBLIC_URL as string;
+
+export const getJobApplications = async (jobId: string) => {
+  const job = await prisma.job.findUnique({
+    where: { id: jobId },
+    select: { id: true, title: true },
+  });
+  if (!job) throw { statusCode: 404, message: 'Job not found' };
+
+  const applications = await prisma.application.findMany({
+    where: { role: { jobId } },
+    include: {
+      user: {
+        select: { id: true, firstName: true, lastName: true, username: true, email: true, image: true },
+      },
+      role: { select: { id: true, title: true } },
+    },
+    orderBy: { createdAt: 'desc' },
+  });
+
+  return {
+    jobId: job.id,
+    jobTitle: job.title,
+    total: applications.length,
+    applications: applications.map(a => ({
+      id: a.id,
+      talent: {
+        id: a.user.id,
+        firstName: a.user.firstName,
+        lastName: a.user.lastName,
+        username: a.user.username,
+        email: a.user.email,
+        image: a.user.image ? `${R2_BASE}/profile/${a.user.image}` : null,
+      },
+      roleId: a.role.id,
+      roleTitle: a.role.title,
+      status: a.status,
+      createdAt: a.createdAt,
+    })),
+  };
+};
+
+export const updateApplicationStatus = async (applicationId: string, status: string) => {
+  const validStatuses = ['APPLIED', 'UNDER_REVIEW', 'SHORTLISTED', 'SELECTED', 'REJECTED'];
+  if (!validStatuses.includes(status)) throw { statusCode: 400, message: 'Invalid application status' };
+
+  const app = await prisma.application.findUnique({
+    where: { id: applicationId },
+    include: {
+      user: { select: { email: true, firstName: true, lastName: true } },
+      role: { select: { title: true, job: { select: { title: true } } } },
+    },
+  });
+  if (!app) throw { statusCode: 404, message: 'Application not found' };
+
+  const updated = await prisma.application.update({
+    where: { id: applicationId },
+    data: { status: status as any },
+  });
+
+  if (app.user?.email) {
+    const name = `${app.user.firstName || ''} ${app.user.lastName || ''}`.trim() || 'there';
+    const jobTitle = app.role.job.title || 'Untitled Job';
+    sendEmail(
+      app.user.email,
+      `Application Status Update — ${jobTitle} — Yoocasta`,
+      applicationStatusUpdateTemplate(name, jobTitle, app.role.title || 'Role', status)
+    ).catch(err => console.error(`Failed to send status update email to ${app.user.email}:`, err));
+  }
+
+  return { id: updated.id, status: updated.status };
 };

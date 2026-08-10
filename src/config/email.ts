@@ -309,6 +309,72 @@ export const newApplicationNotificationTemplate = (
   `;
 };
 
+export const applicationStatusUpdateTemplate = (name: string, jobTitle: string, roleTitle: string, status: string): string => {
+  const statusLabel = status.replace(/_/g, ' ');
+  return `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+      <h2 style="color: #3835A4;">Application Status Update</h2>
+      <p>Hi ${name},</p>
+      <p>The status of your application has been updated.</p>
+      <div style="background: #f4f4f4; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #C6007E;">
+        <p style="margin: 4px 0;"><strong>Job:</strong> ${jobTitle}</p>
+        <p style="margin: 4px 0;"><strong>Role:</strong> ${roleTitle}</p>
+        <p style="margin: 4px 0;"><strong>Status:</strong> <span style="color: #C6007E; font-weight: bold; text-transform: uppercase;">${statusLabel}</span></p>
+      </div>
+      <p>You can check your application anytime from your talent dashboard.</p>
+      <p>Thanks,<br/>Yoocasta Team</p>
+    </div>
+  `;
+};
+
+export const contractReminderTemplate = (
+  companyName: string,
+  projectName: string,
+  jobTitle: string,
+  expiryDate: string,
+  reminderType: string
+): string => {
+  const labelMap: Record<string, { title: string; body: string }> = {
+    EXPIRED: {
+      title: 'Contract Expired',
+      body: `Your contract for <strong>${projectName}</strong> has now expired.`,
+    },
+    '7_DAY': {
+      title: 'Contract Expiring in 7 Days',
+      body: `Your contract for <strong>${projectName}</strong> is expiring in <strong>7 days</strong>.`,
+    },
+    '15_DAY': {
+      title: 'Contract Expiring in 15 Days',
+      body: `Your contract for <strong>${projectName}</strong> is expiring in <strong>15 days</strong>.`,
+    },
+    '30_DAY': {
+      title: 'Contract Expiring in 30 Days',
+      body: `Your contract for <strong>${projectName}</strong> is expiring in <strong>30 days</strong>.`,
+    },
+  };
+
+  const content = labelMap[reminderType] || {
+    title: 'Contract Update',
+    body: `There is an update regarding your contract for <strong>${projectName}</strong>.`,
+  };
+
+  return `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+      <h2 style="color: #3835A4;">${content.title}</h2>
+      <p>Hi ${companyName},</p>
+      <div style="background: #f4f4f4; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #C6007E;">
+        <p style="margin: 4px 0;"><strong>Project:</strong> ${projectName}</p>
+        <p style="margin: 4px 0;"><strong>Job:</strong> ${jobTitle}</p>
+        <p style="margin: 4px 0;"><strong>Expiry Date:</strong> ${expiryDate}</p>
+      </div>
+      <p>${content.body}</p>
+      <p>Please contact <a href="mailto:support@yoocasta.com" style="color: #3835A4; font-weight: bold;">support@yoocasta.com</a> to renew it before the expiry date.</p>
+      <p>This is an automated reminder. No action is needed if you have already taken care of this.</p>
+      <p>Thanks,<br/>Yoocasta Team</p>
+    </div>
+  `;
+};
+
 export const verifyEmailTemplate = (name: string, verifyUrl: string): string => {
   return `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">

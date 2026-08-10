@@ -240,6 +240,27 @@ export const updateJobStatus = async (req: Request, res: Response, next: NextFun
   }
 };
 
+export const getJobApplications = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = req.params.id as string;
+    const result = await adminService.getJobApplications(id);
+    return ApiResponse.success(res, result);
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const updateApplicationStatus = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = req.params.id as string;
+    const status = req.body.status as string;
+    const result = await adminService.updateApplicationStatus(id, status);
+    return ApiResponse.success(res, result, 'Status updated');
+  } catch (err) {
+    next(err);
+  }
+};
+
 export const loginAsRecruiter = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = req.params.id as string;

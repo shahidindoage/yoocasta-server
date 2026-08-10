@@ -17,6 +17,7 @@ import cmsRoutes from './modules/cms/cms.routes';
 import planRoutes from './modules/plans/plan.routes';
 import contactRoutes from './modules/contact/contact.routes';
 import adminRoutes from './modules/admin/admin.routes';
+import contractRoutes from './modules/contracts/contract.routes';
 import * as castBagController from './modules/recruiter/castBag.controller';
 import { errorHandler } from './middleware/errorHandler';
 
@@ -68,6 +69,7 @@ app.use('/api/v1/cms', cmsRoutes);
 app.use('/api/v1/plans', planRoutes);
 app.use('/api/v1/contact', contactRoutes);
 app.use('/api/v1/admin', adminRoutes);
+app.use('/api/v1/contracts', contractRoutes);
 
 app.get('/api/v1/cast-bags/public/:token', castBagController.getPublic);
 app.post('/api/v1/cast-bags/public/:token/feedback/login', castBagController.feedbackLogin);
