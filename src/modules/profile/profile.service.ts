@@ -312,7 +312,7 @@ export const deletePortfolioMediaService = async (userId: string, mediaId: strin
     const profile = await prisma.talentProfile.findUnique({ where: { userId } });
     if (!profile) throw { statusCode: 404, message: 'Profile not found' };
 
-    await prisma.careerHistory.create({
+    const history = await prisma.careerHistory.create({
       data: {
         talentProfileId: profile.id,
         title: data.title,
@@ -322,7 +322,7 @@ export const deletePortfolioMediaService = async (userId: string, mediaId: strin
       }
     });
 
-    return { message: 'Career history added successfully' };
+    return { message: 'Career history added successfully', history };
   };
 
   export const updateCareerHistory = async (userId: string, historyId: string, data: { title?: string; description?: string; startDate?: string; endDate?: string }) => {
@@ -366,7 +366,7 @@ export const deletePortfolioMediaService = async (userId: string, mediaId: strin
     const profile = await prisma.talentProfile.findUnique({ where: { userId } });
     if (!profile) throw { statusCode: 404, message: 'Profile not found' };
 
-    await prisma.talentCourse.create({
+    const courseRec = await prisma.talentCourse.create({
       data: {
         talentProfileId: profile.id,
         title: data.title,
@@ -375,7 +375,7 @@ export const deletePortfolioMediaService = async (userId: string, mediaId: strin
       }
     });
 
-    return { message: 'Course added successfully' };
+    return { message: 'Course added successfully', course: courseRec };
   };
 
   export const updateCourse = async (userId: string, courseId: string, data: { title?: string; institution?: string; year?: number }) => {

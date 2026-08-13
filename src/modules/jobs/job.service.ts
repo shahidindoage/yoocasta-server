@@ -128,7 +128,17 @@ export const getPublicJobs = async (query: any) => {
   const orderBy: any = {};
   switch (sort) {
     case 'oldest': orderBy.createdAt = 'asc'; break;
-    case 'expiring_soon': orderBy.lastDateToApply = 'asc'; break;
+    case 'expiring_soon':
+      orderBy.lastDateToApply = { sort: 'asc', nulls: 'last' };
+      // Exclude already-expired jobs (unless explicitly filtering expired) so
+      // "Expiring Soon" shows upcoming deadlines first, not past ones.
+      if (!where.lastDateToApply && !where.OR) {
+        where.OR = [
+          { lastDateToApply: { gte: new Date() } },
+          { lastDateToApply: null },
+        ];
+      }
+      break;
     case 'most_viewed': orderBy.views = 'desc'; break;
     default: orderBy.createdAt = 'desc';
   }

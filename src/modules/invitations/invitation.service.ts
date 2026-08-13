@@ -124,7 +124,20 @@ export const getMyInvitations = async (talentUserId: string, filters: any) => {
     orderBy = { job: { views: 'desc' } };
   }
   if (filters.sort === 'expiring_soon') {
-    orderBy = { job: { lastDateToApply: 'asc' } };
+    orderBy = { job: { lastDateToApply: { sort: 'asc', nulls: 'last' } } };
+    // Exclude already-expired invitations so "Expiring Soon" shows upcoming deadlines first.
+    if (!jobWhere.lastDateToApply) {
+      const notExpired = [
+        { lastDateToApply: { gte: new Date() } },
+        { lastDateToApply: null },
+      ];
+      if (jobWhere.OR) {
+        jobWhere.AND = [{ OR: jobWhere.OR }, { OR: notExpired }];
+        delete jobWhere.OR;
+      } else {
+        jobWhere.OR = notExpired;
+      }
+    }
   }
 
   const invitations = await prisma.invitation.findMany({
