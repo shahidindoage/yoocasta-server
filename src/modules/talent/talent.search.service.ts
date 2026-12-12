@@ -12,19 +12,25 @@ interface SearchParams {
   ageTo?: number;
   countryId?: string;
   cityId?: string;
+  countryIds?: string[];
+  cityIds?: string[];
   nationalities?: string[];
   languages?: string[];
   dialects?: string[];
   
   professional?: { key: string; values: string[] }[];
   physical?: {
-    heightFrom?: number; heightTo?: number;
-    weightFrom?: number; weightTo?: number;
-    chestFrom?: number; chestTo?: number;
-    waistFrom?: number; waistTo?: number;
-    shoeSizeFrom?: number; shoeSizeTo?: number;
-    hairColor?: string; hairType?: string; hairLength?: string;
-    eyeColor?: string; bodyStructure?: string; tattoo?: string;
+    height?: { from?: number; to?: number }[];
+    weight?: { from?: number; to?: number }[];
+    chest?: { from?: number; to?: number }[];
+    waist?: { from?: number; to?: number }[];
+    shoeSize?: { from?: number; to?: number }[];
+    hairColor?: string[];
+    hairType?: string[];
+    hairLength?: string[];
+    eyeColor?: string[];
+    bodyStructure?: string[];
+    tattoo?: string[];
   };
 }
 
@@ -83,8 +89,14 @@ export const searchTalents = async (params: SearchParams) => {
   if (params.dialects?.length) profileConditions.dialects = { some: { dialectId: { in: params.dialects } } };
 
   // 4. Location
-  if (params.countryId) profileConditions.city = { countryId: params.countryId };
-  if (params.cityId) profileConditions.cityId = params.cityId;
+  if (params.cityIds?.length) {
+    profileConditions.cityId = { in: params.cityIds };
+  } else if (params.countryIds?.length) {
+    profileConditions.city = { countryId: { in: params.countryIds } };
+  } else {
+    if (params.countryId) profileConditions.city = { countryId: params.countryId };
+    if (params.cityId) profileConditions.cityId = params.cityId;
+  }
 
   // 5. Age -> DOB range
   if (params.ageFrom || params.ageTo) {
@@ -105,38 +117,38 @@ export const searchTalents = async (params: SearchParams) => {
   let physicalNumericUserIds: string[] | null = null;
 
   if (params.physical) {
-    const { hairColor, hairType, hairLength, eyeColor, bodyStructure, tattoo, ...ranges } = params.physical;
+    const p = params.physical;
 
-    // categorical — exact match
-    if (hairColor) profileConditions.hairColor = hairColor;
-    if (hairType) profileConditions.hairType = hairType;
-    if (hairLength) profileConditions.hairLength = hairLength;
-    if (eyeColor) profileConditions.eyeColor = eyeColor;
-    if (bodyStructure) profileConditions.bodyStructure = bodyStructure;
-    if (tattoo) profileConditions.tattoo = tattoo;
+    // categorical — match any of the selected values
+    const categoricalFields = ['hairColor', 'hairType', 'hairLength', 'eyeColor', 'bodyStructure', 'tattoo'] as const;
+    for (const field of categoricalFields) {
+      const vals = p[field];
+      if (vals?.length) profileConditions[field] = { in: vals };
+    }
 
-    // numeric ranges — raw SQL since these columns are stored as text
-    const rangeConditions: string[] = [];
+    // numeric ranges — raw SQL since these columns are stored as text.
+    // Multiple ranges within a field are OR'd; different fields are AND'd.
+    const numericFields = ['height', 'weight', 'chest', 'waist', 'shoeSize'] as const;
+    const fieldClauses: string[] = [];
     const rangeParams: any[] = [];
 
-    const addRange = (column: string, from?: number, to?: number) => {
-      if (from == null && to == null) return;
-      let clause = `("${column}" ~ '^[0-9.]+$' AND CAST("${column}" AS FLOAT)`;
-      const parts: string[] = [];
-      if (from != null) { parts.push(`>= $${rangeParams.length + 1}`); rangeParams.push(from); }
-      if (to != null) { parts.push(`<= $${rangeParams.length + 1}`); rangeParams.push(to); }
-      clause += ' ' + parts.join(' AND CAST("' + column + '" AS FLOAT) ') + ')';
-      rangeConditions.push(clause);
-    };
+    for (const field of numericFields) {
+      const ranges = p[field];
+      if (!ranges?.length) continue;
+      const ors: string[] = [];
+      for (const r of ranges) {
+        if (r.from == null && r.to == null) continue;
+        let clause = `("${field}" ~ '^[0-9.]+$'`;
+        if (r.from != null) { clause += ` AND CAST("${field}" AS FLOAT) >= $${rangeParams.length + 1}`; rangeParams.push(r.from); }
+        if (r.to != null) { clause += ` AND CAST("${field}" AS FLOAT) <= $${rangeParams.length + 1}`; rangeParams.push(r.to); }
+        clause += ')';
+        ors.push(clause);
+      }
+      if (ors.length) fieldClauses.push('(' + ors.join(' OR ') + ')');
+    }
 
-    addRange('height', ranges.heightFrom, ranges.heightTo);
-    addRange('weight', ranges.weightFrom, ranges.weightTo);
-    addRange('chest', ranges.chestFrom, ranges.chestTo);
-    addRange('waist', ranges.waistFrom, ranges.waistTo);
-    addRange('shoeSize', ranges.shoeSizeFrom, ranges.shoeSizeTo);
-
-    if (rangeConditions.length) {
-      const sql = `SELECT "userId" FROM talent_profiles WHERE ${rangeConditions.join(' AND ')}`;
+    if (fieldClauses.length) {
+      const sql = `SELECT "userId" FROM talent_profiles WHERE ${fieldClauses.join(' AND ')}`;
       const rows: { userId: string }[] = await prisma.$queryRawUnsafe(sql, ...rangeParams);
       physicalNumericUserIds = rows.map(r => r.userId);
     }
@@ -375,8 +387,47 @@ export const getTalentFilterOptions = async () => {
   }
 
 
+  // Only expose filter values that at least one active talent actually has
+  const [presentProfiles, presentUsers] = await Promise.all([
+    prisma.talentProfile.findMany({
+      where: { user: { role: 'TALENT', status: 'ACTIVE', profileCompleted: true } },
+      select: {
+        cityId: true,
+        ethnicityId: true,
+        city: { select: { countryId: true } },
+        languages: { select: { languageId: true } },
+        dialects: { select: { dialectId: true } },
+      },
+    }),
+    prisma.user.findMany({
+      where: { role: 'TALENT', status: 'ACTIVE', profileCompleted: true },
+      select: { nationalityId: true },
+    }),
+  ]);
+
+  const citySet = new Set<string>();
+  const countrySet = new Set<string>();
+  const ethnicitySet = new Set<string>();
+  const languageSet = new Set<string>();
+  const dialectSet = new Set<string>();
+  for (const p of presentProfiles) {
+    if (p.cityId) citySet.add(p.cityId);
+    if (p.city?.countryId) countrySet.add(p.city.countryId);
+    if (p.ethnicityId) ethnicitySet.add(p.ethnicityId);
+    for (const l of p.languages) languageSet.add(l.languageId);
+    for (const d of p.dialects) dialectSet.add(d.dialectId);
+  }
+  const nationalitySet = new Set<string>();
+  for (const u of presentUsers) if (u.nationalityId) nationalitySet.add(u.nationalityId);
+
   return {
-    categories, countries, cities, nationalities, ethnicities, languages, dialects,
+    categories,
+    countries: countries.filter(c => countrySet.has(c.id)),
+    cities: cities.filter(c => citySet.has(c.id)),
+    nationalities: nationalities.filter(n => nationalitySet.has(n.id)),
+    ethnicities: ethnicities.filter(e => ethnicitySet.has(e.id)),
+    languages: languages.filter(l => languageSet.has(l.id)),
+    dialects: dialects.filter(d => dialectSet.has(d.id)),
     attributes: Object.keys(attributeValues),
     attributeValues,
     physicalNumeric,
@@ -413,6 +464,8 @@ export const getFeaturedTalents = async () => {
     talentProfile: {
       select: {
         gender: true,
+        dob: true,
+        age: true,
         height: true,
         chest: true,
         waist: true,
@@ -427,6 +480,16 @@ export const getFeaturedTalents = async () => {
     },
   };
 
+  const calcAge = (dob?: Date | null, age?: number | null): number | null => {
+    if (age != null) return age;
+    if (!dob) return null;
+    const today = new Date();
+    let a = today.getFullYear() - dob.getFullYear();
+    const m = today.getMonth() - dob.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) a--;
+    return a;
+  };
+
   const mapFeatured = (u: any) => ({
     id: u.id,
     username: u.username,
@@ -434,6 +497,8 @@ export const getFeaturedTalents = async () => {
     gender: u.talentProfile?.gender === 'male' ? 'Male' : u.talentProfile?.gender === 'female' ? 'Female' : 'Non-binary',
     categories: u.talentProfile?.categories.map((c: any) => c.category.name) || [],
     location: u.talentProfile?.city ? `${u.talentProfile.city.name}, ${u.talentProfile.city.country?.name || ''}`.trim().replace(/,$/, '') : '',
+    country: u.talentProfile?.city?.country?.name || '',
+    age: calcAge(u.talentProfile?.dob, u.talentProfile?.age),
     profileImage: u.image ? `${R2_BASE}/profile/${u.image}` : 'https://via.placeholder.com/400x600?text=Yoocasta',
     galleryImages: (u.talentProfile?.media || []).map((m: any) => m.url),
     bio: u.talentProfile?.bioDescription || '',

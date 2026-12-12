@@ -36,7 +36,7 @@ app.use(express.urlencoded({ extended: true }));
 // Rate limiting
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 200,
+  max: 2000,
   message: { success: false, message: 'Too many requests, please try again later' },
 });
 app.use('/api', limiter);
