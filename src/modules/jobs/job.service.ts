@@ -290,11 +290,12 @@ const resolveIdArrays = async (role: any) => {
     catch { return []; }
   };
 
-  const [ethnicities, nationalities, languages, dialects] = await Promise.all([
+  const [ethnicities, nationalities, languages, dialects, locationCountries] = await Promise.all([
     prisma.ethnicity.findMany({ where: { id: { in: parseIds(role.ethnicity) } } }),
     prisma.nationality.findMany({ where: { id: { in: parseIds(role.nationality) } } }),
     prisma.language.findMany({ where: { id: { in: parseIds(role.languageSpoken) } } }),
     prisma.dialect.findMany({ where: { id: { in: parseIds(role.dialectsSpoken) } } }),
+    prisma.country.findMany({ where: { id: { in: parseIds(role.locationCountry) } } }),
   ]);
 
   return {
@@ -303,6 +304,7 @@ const resolveIdArrays = async (role: any) => {
     nationalityNames: nationalities.map(n => n.name).join(', '),
     languageNames: languages.map(l => l.name).join(', '),
     dialectNames: dialects.map(d => d.name).join(', '),
+    locationCountryNames: locationCountries.map(c => c.name).join(', '),
   };
 };
 
@@ -322,7 +324,10 @@ export const getPublicJobById = async (jobId: string) => {
       castingCity: { include: { country: true } },
       shootingCity: { include: { country: true } },
       roles: {
-        include: { payment: true }
+        include: {
+          payment: true,
+          locationCity: { include: { country: true } }
+        }
       },
     }
   });
