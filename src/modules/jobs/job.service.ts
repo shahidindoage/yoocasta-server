@@ -16,10 +16,40 @@ export const getFormOptions = async () => {  const [categories, projectTypes, co
   return { categories, projectTypes, countries, cities, languages, dialects, ethnicities, nationalities };
 };
 
+// ─── Top Casting Cities (with approved jobs) ────────────────────
+export const getTopJobCities = async (limit = 6) => {
+  const take = Math.min(20, Math.max(1, limit || 6));
+  const grouped = await prisma.job.groupBy({
+    by: ['castingCityId'],
+    where: { status: 'APPROVED', castingCityId: { not: null } },
+    _count: { _all: true },
+    orderBy: { _count: { castingCityId: 'desc' } },
+    take,
+  });
+
+  const ids = grouped.map((g) => g.castingCityId).filter(Boolean) as string[];
+  if (ids.length === 0) return [];
+
+  const cities = await prisma.city.findMany({
+    where: { id: { in: ids } },
+    include: { country: true },
+  });
+  const byId = new Map(cities.map((c) => [c.id, c]));
+
+  return grouped
+    .map((g) => {
+      const city = g.castingCityId ? byId.get(g.castingCityId) : undefined;
+      return city
+        ? { id: city.id, name: city.name, countryId: city.countryId, country: city.country, count: g._count._all }
+        : null;
+    })
+    .filter(Boolean);
+};
+
 // ─── Get Public Jobs (browse page) ──────────────────────────────
 export const getPublicJobs = async (query: any) => {
   const {
-    search, categoryIds, countryIds, gender, ageFrom, ageTo,
+    search, categoryIds, countryIds, cityIds, cityId, gender, ageFrom, ageTo,
     paymentType, projectTypeId, languageIds, nationalityIds,
     ethnicityIds, dialectIds,
     status, sort, page = '1', limit = '12',
@@ -66,6 +96,14 @@ export const getPublicJobs = async (query: any) => {
     const ids = (Array.isArray(countryIds) ? countryIds : countryIds.split(',')).filter(Boolean);
     if (ids.length > 0) {
       where.castingCity = { countryId: { in: ids } };
+    }
+  }
+
+  const cityFilter = cityIds || cityId;
+  if (cityFilter) {
+    const ids = (Array.isArray(cityFilter) ? cityFilter : String(cityFilter).split(',')).filter(Boolean);
+    if (ids.length > 0) {
+      where.castingCityId = { in: ids };
     }
   }
 

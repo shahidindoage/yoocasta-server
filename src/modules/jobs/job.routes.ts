@@ -14,6 +14,7 @@ import {
   getFormOptions,
   getPublicJobById,
   getPublicJobs,
+  getTopJobCities,
   getCountries,
   uploadJobImageHandler,
 } from './job.controller';
@@ -22,6 +23,7 @@ const router = Router();
 
 // Public routes (no auth required)
 router.get('/public', getPublicJobs);
+router.get('/public/top-cities', getTopJobCities);
 router.get('/public/:jobId', getPublicJobById);
 router.get('/options', getFormOptions);
 router.get('/countries', getCountries);

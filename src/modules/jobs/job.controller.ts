@@ -11,6 +11,14 @@ export const getPublicJobs = async (req: AuthRequest, res: Response, next: NextF
   } catch (err) { next(err); }
 };
 
+export const getTopJobCities = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const limit = parseInt(String(req.query.limit || '6'), 10);
+    const result = await jobService.getTopJobCities(isNaN(limit) ? 6 : limit);
+    ApiResponse.success(res, result, 'Top job cities fetched');
+  } catch (err) { next(err); }
+};
+
 export const getPublicJobById = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const jobId = req.params.jobId as string;
